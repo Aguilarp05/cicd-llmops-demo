@@ -1,5 +1,7 @@
 # Divide la Cuenta — CI/CD + LLMOps
 
+**Producción:** https://cicd-llmops-demo.vercel.app
+
 Calculadora de propinas en Vite, desplegada en Vercel con un pipeline de GitHub Actions:
 
 1. **quality**: ESLint + Vitest + build en cada push y PR.

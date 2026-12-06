@@ -36,10 +36,9 @@ export function formatearMoneda(n) {
 const SUGERENCIAS = { regular: 10, bueno: 15, excelente: 20 };
 
 export function propinaSugerida(servicio) {
-  var porcentaje = SUGERENCIAS[servicio];
-  const mensaje = 'propina sugerida';
-  if (porcentaje == undefined) {
-    return 0;
+  const porcentaje = SUGERENCIAS[servicio];
+  if (porcentaje === undefined) {
+    throw new Error('Servicio no válido');
   }
   return porcentaje;
 }

@@ -70,7 +70,7 @@ jobs:
   deploy:
     name: Deploy a Vercel (producción)
     needs: quality
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PROD_DOMAIN != ''
     runs-on: ubuntu-latest
     environment:
       name: production

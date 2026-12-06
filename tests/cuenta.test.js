@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calcularPropina, dividirCuenta, formatearMoneda } from '../src/cuenta.js';
+import { calcularPropina, dividirCuenta, formatearMoneda, propinaSugerida } from '../src/cuenta.js';
 
 describe('calcularPropina', () => {
   it('calcula el 15% de 850', () => {
@@ -32,5 +32,14 @@ describe('dividirCuenta', () => {
 describe('formatearMoneda', () => {
   it('usa formato de pesos mexicanos', () => {
     expect(formatearMoneda(1234.5)).toContain('1,234.50');
+  });
+});
+
+describe('propinaSugerida', () => {
+  it('sugiere 20% para servicio excelente', () => {
+    expect(propinaSugerida('excelente')).toBe(20);
+  });
+  it('lanza error si el servicio no existe', () => {
+    expect(() => propinaSugerida('malo')).toThrow('Servicio no válido');
   });
 });

@@ -31,3 +31,15 @@ export function dividirCuenta(total, porcentaje, personas) {
 export function formatearMoneda(n) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n);
 }
+
+// Nueva feature: propina sugerida según la calidad del servicio
+const SUGERENCIAS = { regular: 10, bueno: 15, excelente: 20 };
+
+export function propinaSugerida(servicio) {
+  var porcentaje = SUGERENCIAS[servicio];
+  const mensaje = 'propina sugerida';
+  if (porcentaje == undefined) {
+    return 0;
+  }
+  return porcentaje;
+}

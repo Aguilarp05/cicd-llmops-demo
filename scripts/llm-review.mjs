@@ -13,7 +13,27 @@ if (!diff.trim()) {
   md = '## 🤖 Revisión automática (LLM)\n\nEl PR no tiene cambios de código.';
 } else {
   try {
-    const { revision: r, ms, usage, intento } = await revisarDiff(diff);
+    // Los modelos chicos se pierden con diffs grandes: se revisa un archivo a la vez y se juntan los resultados.
+    const bloques = diff.split(/^(?=diff --git )/m).filter((b) => /\.(m?js|ts|html)\b/.test(b.split('\n')[0]));
+    const orden = { low: 0, medium: 1, high: 2 };
+    const r = { summary: '', risk: 'low', score: 10, issues: [] };
+    const usage = { prompt_tokens: 0, completion_tokens: 0 };
+    const resumenes = [];
+    let ms = 0;
+    let intento = 0;
+    for (const bloque of bloques.length ? bloques : [diff]) {
+      const archivo = (bloque.match(/^diff --git a\/(\S+)/) ?? [])[1] ?? 'diff';
+      const x = await revisarDiff(bloque);
+      ms += x.ms;
+      intento = Math.max(intento, x.intento);
+      usage.prompt_tokens += x.usage.prompt_tokens ?? 0;
+      usage.completion_tokens += x.usage.completion_tokens ?? 0;
+      resumenes.push(`\`${archivo}\`: ${x.revision.summary}`);
+      if (orden[x.revision.risk] > orden[r.risk]) r.risk = x.revision.risk;
+      r.score = Math.min(r.score, x.revision.score);
+      r.issues.push(...x.revision.issues.map((i) => ({ ...i, file: i.file || archivo })));
+    }
+    r.summary = resumenes.join('<br>');
     const filas = r.issues.length
       ? r.issues.map((i) => `| ${icono[i.severity]} ${i.severity} | \`${i.file}${i.line ? `:${i.line}` : ''}\` | ${i.message.replace(/\|/g, '\\|')} |`).join('\n')
       : '| ✅ | — | No se encontraron problemas |';

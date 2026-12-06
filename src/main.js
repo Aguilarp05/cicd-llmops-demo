@@ -1,4 +1,4 @@
-import { dividirCuenta, formatearMoneda } from './cuenta.js';
+import { dividirCuenta, formatearMoneda, propinaSugerida } from './cuenta.js';
 
 const $ = (id) => document.getElementById(id);
 const resultado = $('resultado');
@@ -21,9 +21,13 @@ function actualizar() {
   }
 }
 
+$('servicio').addEventListener('change', (e) => {
+  $('propina').value = propinaSugerida(e.target.value);
+  actualizar();
+});
 $('form').addEventListener('input', actualizar);
 actualizar();
 
 const entorno = import.meta.env.VITE_APP_ENV ?? 'local';
 const commit = (import.meta.env.VITE_COMMIT_SHA ?? 'dev').slice(0, 7);
-$('version').textContent = `Entorno: ${entorno} · commit ${commit}`;
+$('version').textContent = `Entorno: ${entorno} · commit ${commit} · v1.1`;

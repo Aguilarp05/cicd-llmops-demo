@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Divide la Cuenta</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Divide la Cuenta</h1>
+      <p class="sub">Calcula la propina y cuánto le toca a cada quien.</p>
+      <form id="form">
+        <label>Total de la cuenta ($)<input id="total" type="number" min="0" step="0.01" value="850" /></label>
+        <label>Propina (%)<input id="propina" type="number" min="0" max="100" value="15" /></label>
+        <label>Personas<input id="personas" type="number" min="1" value="4" /></label>
+      </form>
+      <section id="resultado" aria-live="polite"></section>
+      <footer id="version"></footer>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

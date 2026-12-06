@@ -1,0 +1,104 @@
+name: CI/CD
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 1) Calidad de código: linter + pruebas + build
+  quality:
+    name: Lint · Test · Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Vitest
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  # 2) LLMOps: revisión automática del PR + evaluación del prompt (GitHub Models)
+  llm-review:
+    name: LLM Review (GitHub Models)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      models: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Obtener diff del PR
+        run: git diff origin/${{ github.base_ref }}...HEAD -- . ':(exclude)package-lock.json' > pr.diff
+      - name: Revisión de código con LLM
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LLM_MODEL: openai/gpt-4o-mini
+        run: node scripts/llm-review.mjs pr.diff
+      - name: Evaluación del prompt (golden set)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/prompt-eval.mjs
+      - name: Comentar en el PR
+        if: always() && hashFiles('review.md') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr comment ${{ github.event.pull_request.number }} --body-file review.md --edit-last || gh pr comment ${{ github.event.pull_request.number }} --body-file review.md
+
+  # 3) CD: despliegue a producción en Vercel solo si todo pasó y es push a main
+  deploy:
+    name: Deploy a Vercel (producción)
+    needs: quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i -g vercel@latest
+      - name: Traer configuración y variables de Vercel
+        run: vercel pull --yes --environment=production --token=$VERCEL_TOKEN
+      - name: Build
+        env:
+          VITE_COMMIT_SHA: ${{ github.sha }}
+        run: vercel build --prod --token=$VERCEL_TOKEN
+      - name: Deploy
+        id: deploy
+        run: |
+          vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN > url.txt
+          echo "url=$(tail -1 url.txt)" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        run: |
+          URL=https://${{ vars.PROD_DOMAIN }}
+          sleep 5
+          curl -fsS "$URL" | grep -q "Divide la Cuenta"
+          echo "✅ Producción actualizada: $URL (commit ${GITHUB_SHA::7})" >> "$GITHUB_STEP_SUMMARY"

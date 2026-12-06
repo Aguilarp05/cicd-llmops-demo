@@ -32,16 +32,18 @@ jobs:
       - name: Build
         run: npm run build
 
-  # 2) LLMOps: revisión automática del PR + evaluación del prompt (GitHub Models)
+  # 2) LLMOps: revisión automática del PR + evaluación del prompt con un LLM local (Ollama en el runner)
   llm-review:
-    name: LLM Review (GitHub Models)
+    name: LLM Review (Ollama)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
-      models: read
       pull-requests: write
+    env:
+      LLM_MODEL: qwen2.5-coder:3b
+      OLLAMA_MODELS: /home/runner/.ollama/models
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,16 +51,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Cache del modelo
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.ollama/models
+          key: ollama-${{ env.LLM_MODEL }}
+      - name: Instalar y levantar Ollama
+        continue-on-error: true   # fail-safe: si falla, los scripts reportan "LLM no disponible"
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama || true
+          nohup ollama serve > ollama.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:11434/api/version && break; sleep 1; done
+          ollama pull "$LLM_MODEL"
       - name: Obtener diff del PR
-        run: git diff origin/${{ github.base_ref }}...HEAD -- . ':(exclude)package-lock.json' > pr.diff
+        run: git diff origin/${{ github.base_ref }}...HEAD -- . ':(exclude)package-lock.json' ':(exclude)scripts' > pr.diff
       - name: Revisión de código con LLM
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LLM_MODEL: openai/gpt-4o-mini
         run: node scripts/llm-review.mjs pr.diff
       - name: Evaluación del prompt (golden set)
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/prompt-eval.mjs
       - name: Comentar en el PR
         if: always() && hashFiles('review.md') != ''
